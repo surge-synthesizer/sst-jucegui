@@ -22,6 +22,7 @@
 #include <string>
 #include <sst/jucegui/style/StyleAndSettingsConsumer.h>
 #include <sst/jucegui/style/StyleSheet.h>
+#include <sst/jucegui/components/BaseStyles.h>
 
 namespace sst::jucegui::components
 {
@@ -62,122 +63,108 @@ struct VUMeter : public juce::Component, public style::StyleConsumer, public sty
         R = iR;
         repaint();
     }
+
+    /*
+     * A mono meter draws one bar across the whole component, from L, rather than
+     * splitting it into left and right halves.
+     */
+    bool mono{false};
+    void setMono(bool m)
+    {
+        mono = m;
+        repaint();
+    }
+
     void paint(juce::Graphics &g)
     {
+        auto scale = [](float x) {
+            x = std::clamp(0.5f * x, 0.f, 1.f);
+            return powf(x, 0.3333333333f);
+        };
+
         if (direction == VERTICAL)
         {
             float zerodb = (0.7937 * getHeight());
-            auto scale = [](float x) {
-                x = std::clamp(0.5f * x, 0.f, 1.f);
-                return powf(x, 0.3333333333f);
+
+            auto paintBar = [&](juce::Rectangle<float> r, float level) {
+                auto v = getHeight() - scale(level) * getHeight();
+
+                g.setColour(getColour(Styles::vu_gutter));
+                g.fillRect(r);
+
+                auto fg = juce::ColourGradient::vertical(
+                    getColour(Styles::vu_gradend), getHeight() - zerodb,
+                    getColour(Styles::vu_gradstart), getHeight());
+                g.setGradientFill(fg);
+                g.fillRect(r.withTrimmedTop(v));
+
+                if (v < getHeight() - zerodb)
+                {
+                    g.setColour(getColour(Styles::vu_overload));
+                    g.fillRect(r.withTrimmedTop(v));
+                }
+
+                g.setColour(getColour(Styles::vu_gutter));
+                // Dont' draw the top line hence the offset
+                for (int i = getHeight() - 2; i > v + 1; i -= 3)
+                {
+                    g.drawHorizontalLine(i, r.getX(), r.getX() + r.getWidth());
+                }
             };
 
-            auto vl = getHeight() - scale(L) * getHeight();
-            auto vr = getHeight() - scale(R) * getHeight();
-
-            int gap{0};
-            auto rLeft =
-                getLocalBounds().toFloat().withWidth(getWidth() / 2.f).withTrimmedRight(gap);
-            auto rRight = getLocalBounds().toFloat().withTrimmedLeft(getWidth() / 2.f + gap);
-
-            g.setColour(getColour(Styles::vu_gutter));
-            g.fillRect(rLeft);
-            g.fillRect(rRight);
-
-            auto fg =
-                juce::ColourGradient::vertical(getColour(Styles::vu_gradend), getHeight() - zerodb,
-                                               getColour(Styles::vu_gradstart), getHeight());
-            g.setGradientFill(fg);
-            g.fillRect(rLeft.withTrimmedTop(vl));
-            g.fillRect(rRight.withTrimmedTop(vr));
-
-            if (vl < getHeight() - zerodb)
+            if (mono)
             {
-                g.setColour(getColour(Styles::vu_overload));
-                g.fillRect(rLeft.withTrimmedTop(vl));
-            }
-
-            if (vr < getHeight() - zerodb)
-            {
-                g.setColour(getColour(Styles::vu_overload));
-                g.fillRect(rRight.withTrimmedTop(vr));
-            }
-
-            g.setColour(getColour(Styles::vu_gutter));
-
-            // Dont' draw the top line hence the offset
-            for (int i = getHeight() - 2; i > vl + 1; i -= 3)
-            {
-                g.drawHorizontalLine(i, rLeft.getX(), rLeft.getX() + rLeft.getWidth());
-            }
-            for (int i = getHeight() - 2; i > vr + 1; i -= 3)
-            {
-                g.drawHorizontalLine(i, rRight.getX(), rRight.getX() + rRight.getWidth());
-            }
-
-            g.setColour(getColour(Styles::vu_gutter));
-            if (gap == 0)
-            {
+                paintBar(getLocalBounds().toFloat(), L);
+                g.setColour(getColour(Styles::vu_gutter));
                 g.drawRect(getLocalBounds(), 1);
-                g.drawVerticalLine(getWidth() / 2.f, 0, getHeight());
             }
             else
             {
-                g.drawRect(rLeft, 1);
-                g.drawRect(rRight, 1);
+                paintBar(getLocalBounds().toFloat().withWidth(getWidth() / 2.f), L);
+                paintBar(getLocalBounds().toFloat().withTrimmedLeft(getWidth() / 2.f), R);
+                g.setColour(getColour(Styles::vu_gutter));
+                g.drawRect(getLocalBounds(), 1);
+                g.drawVerticalLine(getWidth() / 2.f, 0, getHeight());
             }
         }
         else
         {
             float zerodb = (0.7937 * getWidth());
-            auto scale = [](float x) {
-                x = std::clamp(0.5f * x, 0.f, 1.f);
-                return powf(x, 0.3333333333f);
+
+            auto paintBar = [&](juce::Rectangle<int> r, float level) {
+                auto v = scale(level) * getWidth();
+
+                g.setColour(getColour(Styles::vu_gutter));
+                g.fillRect(r);
+
+                auto fg = juce::ColourGradient::horizontal(getColour(Styles::vu_gradstart), 0,
+                                                           getColour(Styles::vu_gradend), zerodb);
+                g.setGradientFill(fg);
+                g.fillRect(r.withWidth(v));
+
+                if (v > zerodb)
+                {
+                    g.setColour(getColour(Styles::vu_overload));
+                    g.fillRect(r.withWidth(v).withTrimmedLeft(zerodb));
+                }
+
+                g.setColour(getColour(Styles::vu_gutter));
+                for (int i = 0; i < v; i += 3)
+                {
+                    g.drawVerticalLine(i, r.getY(), r.getY() + r.getHeight());
+                }
+                g.drawRect(r, 1);
             };
 
-            auto vl = scale(L) * getWidth();
-            auto vr = scale(R) * getWidth();
-
-            auto rLeft = getLocalBounds().withHeight(getHeight() / 2).reduced(0, 2);
-            auto rRight = getLocalBounds().withTrimmedTop(getHeight() / 2).reduced(0, 2);
-
-            g.setColour(getColour(Styles::vu_gutter));
-
-            g.fillRect(rLeft);
-            g.fillRect(rRight);
-
-            auto fg = juce::ColourGradient::horizontal(getColour(Styles::vu_gradstart), 0,
-                                                       getColour(Styles::vu_gradend), zerodb);
-            g.setGradientFill(fg);
-            g.fillRect(rLeft.withWidth(vl));
-            g.fillRect(rRight.withWidth(vr));
-
-            if (vl > zerodb)
+            if (mono)
             {
-                g.setColour(getColour(Styles::vu_overload));
-                g.fillRect(rLeft.withWidth(vl).withTrimmedLeft(zerodb));
+                paintBar(getLocalBounds().reduced(0, 2), L);
             }
-
-            if (vr > zerodb)
+            else
             {
-                g.setColour(getColour(Styles::vu_overload));
-                g.fillRect(rRight.withWidth(vr).withTrimmedLeft(zerodb));
+                paintBar(getLocalBounds().withHeight(getHeight() / 2).reduced(0, 2), L);
+                paintBar(getLocalBounds().withTrimmedTop(getHeight() / 2).reduced(0, 2), R);
             }
-
-            g.setColour(getColour(Styles::vu_gutter));
-
-            for (int i = 0; i < vl; i += 3)
-            {
-                g.drawVerticalLine(i, rLeft.getY(), rLeft.getY() + rLeft.getHeight());
-            }
-            for (int i = 0; i < vr; i += 3)
-            {
-                g.drawVerticalLine(i, rRight.getY(), rRight.getY() + rRight.getHeight());
-            }
-
-            g.setColour(getColour(Styles::vu_gutter));
-            g.drawRect(rLeft, 1);
-            g.drawRect(rRight, 1);
         }
     }
 };
