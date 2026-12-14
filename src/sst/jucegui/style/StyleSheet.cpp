@@ -52,6 +52,14 @@
 #include <sst/jucegui/screens/ModalBase.h>
 #include <sst/jucegui/screens/KeyBindingEditor.h>
 
+#if SST_JUCEGUI_TUNING_LIBRARY_AVAILABLE
+#include <sst/jucegui/screens/tuning/TuningSidebar.h>
+#include <sst/jucegui/screens/tuning/SCLKBMEditor.h>
+#include <sst/jucegui/screens/tuning/RadialEditor.h>
+#include <sst/jucegui/screens/tuning/IntervalScreens.h>
+#include <sst/jucegui/screens/tuning/TuningEditor.h>
+#endif
+
 #include <sst/jucegui/util/DebugHelpers.h>
 
 #include <cassert>
@@ -326,6 +334,9 @@ struct DarkSheet : public StyleSheetBuiltInImpl
             setColour(n::styleClass, n::value_hover, juce::Colour(0xFF, 0xA0, 0x30));
             setColour(n::styleClass, n::valuelabel, juce::Colour(0x20, 0x10, 0x20));
             setColour(n::styleClass, n::valuelabel_hover, juce::Colour(0x30, 0x20, 0x10));
+            // base-class default so anything inheriting ValueBearing without its own
+            // override gets a sane fill instead of the unset-property red
+            setColour(n::styleClass, n::valuebg, juce::Colour(0x30, 0x20, 0x00));
         }
 
         {
@@ -419,6 +430,29 @@ struct DarkSheet : public StyleSheetBuiltInImpl
             setColour(n::styleClass, n::heading, juce::Colour(0xFF, 0x90, 0x00));
             setColour(n::styleClass, n::quotebar, juce::Colour(0x70, 0x70, 0x70));
         }
+
+#if SST_JUCEGUI_TUNING_LIBRARY_AVAILABLE
+        {
+            using n = screens::tuning::TuningSidebar::Styles;
+            setColour(n::styleClass, n::whitekey, juce::Colour(0x30, 0x30, 0x38));
+            setColour(n::styleClass, n::blackkey, juce::Colour(0x18, 0x18, 0x1E));
+        }
+        {
+            using n = screens::tuning::SCLKBMEditor::Styles;
+            setColour(n::styleClass, n::comment, juce::Colour(0x70, 0x78, 0x70));
+            setColour(n::styleClass, n::cents, juce::Colour(0x90, 0xB0, 0xE0));
+            setColour(n::styleClass, n::ratio, juce::Colour(0xC0, 0xA0, 0x60));
+        }
+        {
+            using n = screens::tuning::IntervalScreens::Styles;
+            setColour(n::styleClass, n::skipped, juce::Colour(0x40, 0x40, 0x48));
+            setColour(n::styleClass, n::heatmap_zero, juce::Colour(0x20, 0x20, 0x28));
+            setColour(n::styleClass, n::heatmap_negnear, juce::Colour(0x28, 0x38, 0x58));
+            setColour(n::styleClass, n::heatmap_negfar, juce::Colour(0x30, 0x50, 0x90));
+            setColour(n::styleClass, n::heatmap_posnear, juce::Colour(0x58, 0x30, 0x28));
+            setColour(n::styleClass, n::heatmap_posfar, juce::Colour(0x90, 0x40, 0x30));
+        }
+#endif
     }
 };
 
@@ -431,6 +465,8 @@ struct LightSheet : public StyleSheetBuiltInImpl
         {
             using n = components::base_styles::Base;
             setColour(n::styleClass, n::background, juce::Colour(0xF0, 0xF0, 0xF0));
+            // was missing here; ToggleButton and TextEditableValueSupport already read it
+            setColour(n::styleClass, n::background_hover, juce::Colour(0xD8, 0xD8, 0xD8));
         }
 
         {
@@ -502,6 +538,9 @@ struct LightSheet : public StyleSheetBuiltInImpl
             setColour(n::styleClass, n::value_hover, juce::Colour(0x50, 0x50, 0xC0));
             setColour(n::styleClass, n::valuelabel, juce::Colour(0xE0, 0xE0, 0xF0));
             setColour(n::styleClass, n::valuelabel_hover, juce::Colour(0xF0, 0xF0, 0xFF));
+            // base-class default so anything inheriting ValueBearing without its own
+            // override gets a sane fill instead of the unset-property red
+            setColour(n::styleClass, n::valuebg, juce::Colour(0xC0, 0xC0, 0xF0));
         }
 
         {
@@ -587,6 +626,29 @@ struct LightSheet : public StyleSheetBuiltInImpl
             setColour(n::styleClass, n::heading, juce::Colour(0x20, 0x20, 0x70));
             setColour(n::styleClass, n::quotebar, juce::Colour(0x90, 0x90, 0x90));
         }
+
+#if SST_JUCEGUI_TUNING_LIBRARY_AVAILABLE
+        {
+            using n = screens::tuning::TuningSidebar::Styles;
+            setColour(n::styleClass, n::whitekey, juce::Colour(0xF8, 0xF8, 0xF8));
+            setColour(n::styleClass, n::blackkey, juce::Colour(0xC0, 0xC0, 0xC8));
+        }
+        {
+            using n = screens::tuning::SCLKBMEditor::Styles;
+            setColour(n::styleClass, n::comment, juce::Colour(0x70, 0x80, 0x70));
+            setColour(n::styleClass, n::cents, juce::Colour(0x20, 0x40, 0xA0));
+            setColour(n::styleClass, n::ratio, juce::Colour(0x90, 0x60, 0x10));
+        }
+        {
+            using n = screens::tuning::IntervalScreens::Styles;
+            setColour(n::styleClass, n::skipped, juce::Colour(0xD0, 0xD0, 0xD8));
+            setColour(n::styleClass, n::heatmap_zero, juce::Colour(0xF0, 0xF0, 0xF4));
+            setColour(n::styleClass, n::heatmap_negnear, juce::Colour(0xD8, 0xE4, 0xF8));
+            setColour(n::styleClass, n::heatmap_negfar, juce::Colour(0xA8, 0xC4, 0xF0));
+            setColour(n::styleClass, n::heatmap_posnear, juce::Colour(0xF8, 0xDC, 0xD4));
+            setColour(n::styleClass, n::heatmap_posfar, juce::Colour(0xF0, 0xB0, 0xA0));
+        }
+#endif
     }
 };
 
@@ -719,6 +781,13 @@ void StyleSheet::initializeStyleSheets(std::function<void()> userClassInitialize
 
         s::ModalBase::Styles::initialize();
         s::KeyBindingEditor::Styles::initialize();
+#if SST_JUCEGUI_TUNING_LIBRARY_AVAILABLE
+        screens::tuning::TuningSidebar::Styles::initialize();
+        screens::tuning::SCLKBMEditor::Styles::initialize();
+        screens::tuning::RadialEditor::Styles::initialize();
+        screens::tuning::IntervalScreens::Styles::initialize();
+        screens::tuning::TuningEditor::Styles::initialize();
+#endif
     }
 
     userClassInitializers();
