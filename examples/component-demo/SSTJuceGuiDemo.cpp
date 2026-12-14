@@ -36,6 +36,7 @@
 #include "ListViewDemo.h"
 #include "KeyBindingEditorDemo.h"
 #include "MarkdownDemo.h"
+#include "TuningDemo.h"
 
 struct SSTJuceGuiDemo : public juce::JUCEApplication
 {
@@ -64,6 +65,19 @@ struct SSTJuceGuiDemo : public juce::JUCEApplication
         template <typename T> void show()
         {
             juce::String name = T::name;
+            // a demo may ask for more room; 400 keeps every existing one as it was
+            constexpr int dw = [] {
+                if constexpr (requires { T::demoWidth; })
+                    return T::demoWidth;
+                else
+                    return 400;
+            }();
+            constexpr int dh = [] {
+                if constexpr (requires { T::demoHeight; })
+                    return T::demoHeight;
+                else
+                    return 400;
+            }();
             {
                 auto w = std::make_unique<ClosableDW>(
                     this, name + " - Light Skin",
@@ -80,7 +94,7 @@ struct SSTJuceGuiDemo : public juce::JUCEApplication
                 newt->setSettings(std::make_shared<sst::jucegui::style::Settings>());
                 w->setContentOwned(newt, false);
 
-                w->setBounds(200, 200, 200 + 400 * scale, 200 + 400 * scale);
+                w->setBounds(200, 200, 200 + dw * scale, 200 + dh * scale);
 
                 w->setResizable(true, true);
                 w->setUsingNativeTitleBar(true);
@@ -101,7 +115,7 @@ struct SSTJuceGuiDemo : public juce::JUCEApplication
                 newt->setTransform(juce::AffineTransform().scaled(scale));
                 w->setContentOwned(newt, false);
 
-                w->setBounds(820, 200, 200 + 400 * scale, 200 + 400 * scale);
+                w->setBounds(420 + dw * scale, 200, 200 + dw * scale, 200 + dh * scale);
 
                 w->setResizable(true, true);
                 w->setUsingNativeTitleBar(true);
@@ -139,6 +153,9 @@ struct SSTJuceGuiDemo : public juce::JUCEApplication
             mk<ListViewDemo>();
             mk<KeyBindingEditorDemo>();
             mk<MarkdownDemo>();
+#if SST_JUCEGUI_TUNING_LIBRARY_AVAILABLE
+            mk<TuningDemo>();
+#endif
 
             // Comment this out to also auto launch the last item
             buttons.back()->onClick();

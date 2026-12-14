@@ -52,6 +52,10 @@ jobs:
             name: ubuntu unity release
             cmakeArgs: -DCMAKE_BUILD_TYPE=Release -DCMAKE_UNITY_BUILD=TRUE
 
+          - os: ubuntu-latest
+            name: ubuntu no tuning library
+            cmakeArgs: -DCMAKE_BUILD_TYPE=Debug -DSST_JUCEGUI_TUNING_LIBRARY=OFF
+
 
     steps:
 

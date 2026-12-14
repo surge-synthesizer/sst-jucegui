@@ -7,6 +7,13 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 option(SST_JUCEGUI_BUILD_EXAMPLES "Add targets for building and running sst-filters examples" FALSE)
 option(SST_JUCEGUI_SKIP_AUDIO "Skip JUCE audio definitions" TRUE)
 
+set(SST_JUCEGUI_TUNING_LIBRARY AUTO CACHE STRING "Tuning screens: AUTO, ON, OFF")
+string(TOUPPER "${SST_JUCEGUI_TUNING_LIBRARY}" SST_JUCEGUI_TUNING_LIBRARY_UPPER)
+if (NOT SST_JUCEGUI_TUNING_LIBRARY_UPPER MATCHES "^(AUTO|ON|OFF)$")
+    message(FATAL_ERROR
+            "SST_JUCEGUI_TUNING_LIBRARY must be AUTO, ON, or OFF; got '${SST_JUCEGUI_TUNING_LIBRARY}'.")
+endif ()
+
 if (${SST_JUCEGUI_BUILD_EXAMPLES})
     if (${PROJECT_IS_TOP_LEVEL})
         if (CMAKE_CXX_COMPILER_ID MATCHES "MSVC")
@@ -36,6 +43,27 @@ if (${SST_JUCEGUI_BUILD_EXAMPLES})
 
         add_library(JUCE INTERFACE)
     endif ()
+
+    if (NOT SST_JUCEGUI_TUNING_LIBRARY_UPPER STREQUAL "OFF" AND NOT TARGET tuning-library)
+        message(STATUS "Downloading tuning-library")
+        include(cmake/CPM.cmake)
+        CPMAddPackage("gh:surge-synthesizer/tuning-library#main")
+    endif ()
+endif ()
+
+if (SST_JUCEGUI_TUNING_LIBRARY_UPPER STREQUAL "OFF")
+    set(SST_JUCEGUI_TUNING_ON FALSE)
+elseif (TARGET tuning-library)
+    set(SST_JUCEGUI_TUNING_ON TRUE)
+elseif (SST_JUCEGUI_TUNING_LIBRARY_UPPER STREQUAL "ON")
+    message(FATAL_ERROR
+            "SST_JUCEGUI_TUNING_LIBRARY=ON but there is no tuning-library target. "
+            "Add tuning-library to your build before sst-jucegui.")
+else ()
+    set(SST_JUCEGUI_TUNING_ON FALSE)
+endif ()
+
+if (${SST_JUCEGUI_BUILD_EXAMPLES})
     add_subdirectory(examples)
 endif ()
 
@@ -203,6 +231,25 @@ target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_link_libraries(${PROJECT_NAME} PUBLIC
         sst-jucegui-juce-requirements
         sst-jucegui-resources)
+
+if (SST_JUCEGUI_TUNING_ON)
+    message(STATUS "sst-jucegui: tuning screens ENABLED")
+    target_sources(${PROJECT_NAME} PRIVATE
+            src/sst/jucegui/data/TuningHolder.cpp
+            src/sst/jucegui/screens/tuning/TuningSidebar.cpp
+            src/sst/jucegui/screens/tuning/TuningEditor.cpp
+            src/sst/jucegui/screens/tuning/SCLKBMEditor.cpp
+            src/sst/jucegui/screens/tuning/RadialEditor.cpp
+            src/sst/jucegui/screens/tuning/IntervalScreens.cpp)
+    target_link_libraries(${PROJECT_NAME} PUBLIC tuning-library)
+    target_compile_definitions(${PROJECT_NAME} PUBLIC SST_JUCEGUI_TUNING_LIBRARY_AVAILABLE=1)
+else ()
+    if (SST_JUCEGUI_TUNING_LIBRARY_UPPER STREQUAL "OFF")
+        message(STATUS "sst-jucegui: tuning screens disabled (SST_JUCEGUI_TUNING_LIBRARY=OFF)")
+    else ()
+        message(STATUS "sst-jucegui: tuning screens disabled (no tuning-library target)")
+    endif ()
+endif ()
 
 
 set_property(TARGET ${PROJECT_NAME} PROPERTY C_VISIBILITY_PRESET hidden)
