@@ -20,6 +20,7 @@
 #include "md4c/md4c.h"
 
 #include <vector>
+#include <optional>
 #include <cmath>
 #include <algorithm>
 
@@ -450,6 +451,10 @@ int cbText(MD_TEXTTYPE type, const MD_CHAR *s, MD_SIZE n, void *ud)
         return 0;
     }
 
+    // raw html is not rendered; opening a paragraph for it would leave an empty line
+    if (type == MD_TEXT_HTML)
+        return 0;
+
     c->ensureInlineSink(); // first text of a tight list item starts its paragraph
 
     if (c->runSink == nullptr)
@@ -519,6 +524,7 @@ struct Theme
 {
     juce::Font body{SST_JUCE_FONT_CTOR(13)};
     juce::Font mono{SST_JUCE_FONT_CTOR(13)};
+    std::optional<juce::Font> boldFace, italicFace, boldItalicFace, headingFace;
     float bodyHeight{13};
     juce::Colour text, codeText, codeBg, link, heading, quoteBar, rule, background;
 };
@@ -543,19 +549,44 @@ float headingHeight(const Theme &t, int level)
     return t.bodyHeight * f[juce::jlimit(1, 6, level) - 1];
 }
 
+juce::Font withExtraStyle(const juce::Font &f, int st)
+{
+    return st == juce::Font::plain ? f : f.withStyle(st);
+}
+
+// prefer a supplied face, then synthesise what is missing from the nearest one
+juce::Font proseFont(bool bold, bool italic, bool heading, const Theme &t)
+{
+    if (heading && t.headingFace)
+        return withExtraStyle(*t.headingFace, italic ? juce::Font::italic : juce::Font::plain);
+    if (bold && italic)
+    {
+        if (t.boldItalicFace)
+            return *t.boldItalicFace;
+        if (t.boldFace)
+            return t.boldFace->withStyle(juce::Font::italic);
+        if (t.italicFace)
+            return t.italicFace->withStyle(juce::Font::bold);
+        return t.body.withStyle(juce::Font::bold | juce::Font::italic);
+    }
+    if (bold)
+        return t.boldFace ? *t.boldFace : t.body.withStyle(juce::Font::bold);
+    if (italic)
+        return t.italicFace ? *t.italicFace : t.body.withStyle(juce::Font::italic);
+    return t.body;
+}
+
 juce::Font fontForRun(uint8_t style, int headingLevel, const Theme &t)
 {
     float h = headingLevel > 0 ? headingHeight(t, headingLevel) : t.bodyHeight;
-    juce::Font f = (style & Code) ? t.mono : t.body;
-    f = f.withHeight(h);
-    int st = juce::Font::plain;
-    if ((style & Bold) || headingLevel > 0)
-        st |= juce::Font::bold;
-    if (style & Italic)
-        st |= juce::Font::italic;
-    if (st != juce::Font::plain)
-        f = f.withStyle(st);
-    return f;
+    bool bold = (style & Bold) || headingLevel > 0;
+    bool italic = (style & Italic);
+    if (style & Code)
+    {
+        int st = (bold ? juce::Font::bold : 0) | (italic ? juce::Font::italic : 0);
+        return withExtraStyle(t.mono.withHeight(h), st);
+    }
+    return proseFont(bold, italic, headingLevel > 0, t).withHeight(h);
 }
 
 juce::Colour colourForRun(const InlineRun &r, int headingLevel, const Theme &t)
@@ -788,6 +819,17 @@ float emitFlow(Layout &out, const std::vector<FlowWord> &words, float x0, float 
                 float gapStart = penX;
                 penX += spaceW;
                 sl.chars.push_back({(juce::juce_wchar)' ', gapStart, penX});
+
+                // one link across several words reads as one underline
+                const auto &before = line[wi - 1]->segs;
+                const auto &after = line[wi]->segs;
+                if (!before.empty() && !after.empty() && before.back().href.isNotEmpty() &&
+                    before.back().href == after.front().href)
+                {
+                    juce::Rectangle<float> gap(gapStart, y, spaceW, ascent + descent);
+                    out.links.push_back({gap, before.back().href});
+                    out.linkUnderlines.push_back({gapStart, baseline + 1.5f, spaceW, 1.0f});
+                }
             }
             for (auto &sg : line[wi]->segs)
             {
@@ -985,12 +1027,14 @@ void layoutDocument(Layout &out, const std::vector<Block> &doc, int width, const
     for (size_t i = 0; i < doc.size(); ++i)
     {
         const auto &b = doc[i];
+        // the first block sits on the outer pad, so a leading gap only adds space
+        auto gapAbove = [i](float g) { return i == 0 ? 0.0f : g; };
         switch (b.type)
         {
         case BlockType::Rule:
         {
             float top = y;
-            y += kRuleGap;
+            y += gapAbove(kRuleGap);
             float qx = kOuterPad + b.quoteDepth * kQuoteIndent;
             out.rules.push_back({qx, y, std::max(1.0f, totalW - qx - rightPad), 1.0f});
             y += kRuleGap;
@@ -999,7 +1043,7 @@ void layoutDocument(Layout &out, const std::vector<Block> &doc, int width, const
         }
         case BlockType::Heading:
         {
-            y += kHeadingGapAbove;
+            y += gapAbove(kHeadingGapAbove);
             float x0 = kOuterPad + b.quoteDepth * kQuoteIndent;
             float mw = std::max(20.0f, totalW - x0 - rightPad);
             auto words = tokenize(b.runs, b.headingLevel, t);
@@ -1045,7 +1089,7 @@ void layoutDocument(Layout &out, const std::vector<Block> &doc, int width, const
         }
         case BlockType::CodeBlock:
         {
-            y += kCodeGap;
+            y += gapAbove(kCodeGap);
             float x0 = kOuterPad + b.quoteDepth * kQuoteIndent;
             float blockW = std::max(20.0f, totalW - x0 - rightPad);
 
@@ -1220,6 +1264,16 @@ Theme resolveTheme(MarkdownComponent &c)
     t.body = c.getFont(S::labelfont);
     t.bodyHeight = t.body.getHeight();
     t.mono = c.getFont(S::codefont);
+    if (auto ss = c.style())
+    {
+        const auto &sc = c.getStyleClass();
+        t.boldFace = ss->getFontOptional(sc, S::boldfont);
+        t.italicFace = ss->getFontOptional(sc, S::italicfont);
+        t.boldItalicFace = ss->getFontOptional(sc, S::bolditalicfont);
+        t.headingFace = ss->getFontOptional(sc, S::headingfont);
+        if (!t.headingFace)
+            t.headingFace = t.boldFace;
+    }
     t.text = c.getColour(S::labelcolor);
     t.codeText = c.getColour(S::codetext);
     t.codeBg = c.getColour(S::codebackground);
