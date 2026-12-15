@@ -76,7 +76,6 @@ struct DiscreteParamEditor
     {
         hoverX = e.x;
         hoverY = e.y;
-        wheel0 = 0.;
         wheelDetentAcc.reset();
         startHover();
         repaint();
@@ -85,7 +84,6 @@ struct DiscreteParamEditor
     {
         endHover();
         repaint();
-        wheel0 = 0;
         wheelDetentAcc.reset();
     }
 
@@ -97,27 +95,14 @@ struct DiscreteParamEditor
         repaint();
     }
 
-    /*
-     * Which way a wheel-up gesture should move this widget.
-     *
-     * LIST is a set of choices you move a cursor through, so wheel up means
-     * the previous entry, matching what the up arrow key does. VALUE is a
-     * number you are dialing, so wheel up means a bigger number, matching
-     * what a knob or slider does.
-     *
-     * LIST is the default because most subclasses of this are switches and
-     * menus; the numeric text editors opt into VALUE.
-     */
+    // list: wheel up is the previous entry, like the up arrow; value: wheel up is bigger
     enum WheelModel
     {
         LIST,
         VALUE
     } wheelModel{LIST};
 
-    /*
-     * Set on widgets that are one cell of a larger selector, so the wheel
-     * drives the whole selector rather than toggling the individual cell.
-     */
+    // one cell of a larger selector, so the wheel drives the selector
     bool wheelForwardsToParent{false};
 
     void mouseWheelMove(const juce::MouseEvent &event,
@@ -130,47 +115,17 @@ struct DiscreteParamEditor
             return;
         }
 
-        if constexpr (util::onMac)
+        auto steps = wheelDetentAcc(util::valueDetents(event, wheel));
+        if (steps != 0 && data)
         {
-            auto thresh = 0.05;
-            wheel0 += wheel.deltaY;
+            steps = util::sensedSteps(steps, wheelModel == LIST ? util::WheelSense::LIST
+                                                                : util::WheelSense::VALUE);
+            if (event.mods.isCommandDown())
+                steps *= data->getQuantizedStepSize();
 
-            if (wheel0 > thresh)
-            {
-                if (data)
-                {
-                    onBeginEdit();
-                    data->jog(-1);
-                    onEndEdit();
-                }
-                wheel0 = 0;
-            }
-            if (wheel0 < -thresh)
-            {
-                if (data)
-                {
-                    onBeginEdit();
-                    data->jog(+1);
-                    onEndEdit();
-                }
-                wheel0 = 0;
-            }
-        }
-        else
-        {
-            auto steps = wheelDetentAcc(event, wheel);
-            if (steps != 0 && data)
-            {
-                // a LIST moves its cursor the opposite way to a VALUE for the same gesture
-                if (wheelModel == LIST)
-                    steps = -steps;
-                if (event.mods.isCommandDown())
-                    steps *= data->getQuantizedStepSize();
-
-                onBeginEdit();
-                data->jog(steps);
-                onEndEdit();
-            }
+            onBeginEdit();
+            data->jog(steps);
+            onEndEdit();
         }
 
         if (onWheelEditOccurred)
@@ -199,7 +154,6 @@ struct DiscreteParamEditor
     void notifyAccessibleChange();
 
   protected:
-    double wheel0{0}; // macOS only; the other platforms use the detent accumulator
     util::DetentAccumulator wheelDetentAcc;
 
     float hoverX{0}, hoverY{0};

@@ -18,6 +18,7 @@
 #ifndef INCLUDE_SST_JUCEGUI_COMPONENTS_CONTINUOUSPARAMEDITOR_H
 #define INCLUDE_SST_JUCEGUI_COMPONENTS_CONTINUOUSPARAMEDITOR_H
 
+#include "sst/jucegui/util/WheelMath.h"
 #include <string>
 
 #include <juce_gui_basics/juce_gui_basics.h>
@@ -93,8 +94,16 @@ struct ContinuousParamEditor
     void mouseWheelMove(const juce::MouseEvent &event,
                         const juce::MouseWheelDetails &wheel) override;
 
-    void mouseEnter(const juce::MouseEvent &e) override { startHover(); }
-    void mouseExit(const juce::MouseEvent &e) override { endHover(); }
+    void mouseEnter(const juce::MouseEvent &e) override
+    {
+        quantizedWheelAcc.reset();
+        startHover();
+    }
+    void mouseExit(const juce::MouseEvent &e) override
+    {
+        quantizedWheelAcc.reset();
+        endHover();
+    }
     void mouseMove(const juce::MouseEvent &e) override { resetTimer(e); }
 
     bool keyPressed(const juce::KeyPress &k) override;
@@ -110,6 +119,7 @@ struct ContinuousParamEditor
     std::unique_ptr<juce::Component> typeInComponent;
 
   protected:
+    util::DetentAccumulator quantizedWheelAcc;
     float mouseDownV0, mouseDownX0, mouseDownY0;
 
     enum MouseMode

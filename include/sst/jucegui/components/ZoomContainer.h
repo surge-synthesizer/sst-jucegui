@@ -149,11 +149,8 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
             addAndMakeVisible(*vScroll);
         }
         addAndMakeVisible(*(contents->associatedComponent()));
-        if constexpr (!sst::jucegui::util::onMac)
-        {
-            // for the middle-button pan; the contents covers us so it sees the events first
-            contents->associatedComponent()->addMouseListener(this, true);
-        }
+        // for middle drag zoom; the contents covers us so it sees the events first
+        contents->associatedComponent()->addMouseListener(this, true);
 
         if (hScroll || vScroll)
         {
@@ -164,22 +161,11 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
 
     static constexpr int scrollBarWidth{6}, scrollBarMargin{2};
 
-    /*
-     * Feel calibration for the windows and linux wheel paths. These are taste,
-     * not measurement, so retune them here rather than at the call sites.
-     *
-     * scrollPerDetent covers the deltaY driven gestures: a plain wheel
-     * scrolling vertically, and shift+wheel scrolling horizontally.
-     *
-     * tiltScrollPerDetent covers the deltaX driven gesture, a tilt or thumb
-     * wheel, which reports far more events per unit of hand movement and so
-     * wants to be much slower. For reference, surge's MSEG editor pans by
-     * axisWidth * deltaX, which in these units is 0.234 per detent; this is
-     * deliberately well under that.
-     */
+    // feel, not measurement; a trackpad or tilt wheel sends far more motion per gesture
     static constexpr double zoomPerDetent{0.1};
     static constexpr double scrollPerDetent{0.15};
     static constexpr double tiltScrollPerDetent{0.05};
+    static constexpr double smoothZoomPerDetent{0.03};
 
     // matches MagControl's drag rate, since middle drag is the same gesture
     static constexpr float middleDragZoomFac{0.005f};
@@ -278,174 +264,54 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
         sb->setCurrentRangeStart(std::clamp(rs + fraction * rw, 0., 1.));
     }
 
+    /*
+     * vertical wheel: scroll y, shift scroll x, alt zoom y, shift+alt zoom x
+     * sideways (tilt or swipe): scroll x, alt or shift zoom x
+     */
     void mouseWheelMove(const juce::MouseEvent &event,
                         const juce::MouseWheelDetails &wheel) override
     {
-        /* Evil Dragon spec for windows:
-         *
-         * Mousewheel - scroll up-down (even though one could argue in Sample view it would be far
-         * more useful if it did zoom in/out, straight up)
-         * Shift+Mousewheel - scroll left-right
-         * Alt+Mousewheel - vertical zoom in-out
-         * Shift+Alt+Mousewheel - horizontal zoom in-out
-         *
-         * HMousewheel - scroll left-right (this is backwards with mac code)
-         * Alt+HMousewheel - zoom horizontally
-         */
-
         if (!zoomEnabled)
         {
             juce::Component::mouseWheelMove(event, wheel);
             return;
         }
 
-        if constexpr (sst::jucegui::util::onMac)
+        const auto sd = sst::jucegui::util::scrollDetents(event, wheel);
+        const auto ad = event.mods.isAltDown();
+        const auto sh = event.mods.isShiftDown();
+        const auto zoomRate = wheel.isSmooth ? smoothZoomPerDetent : zoomPerDetent;
+
+        if (std::fabs(sd.x) < std::fabs(sd.y))
         {
-            static constexpr float wheelFac{1.f}; // adjust zoom by this much on win
-
-            if (fabs(wheel.deltaX) < fabs(wheel.deltaY))
+            const auto scrollRate = wheel.isSmooth ? tiltScrollPerDetent : scrollPerDetent;
+            if (ad && sh)
             {
-                // OK so we have a vertical-style motion
-                bool doHZoom{false}, doVZoom{false}, doHScroll{false};
-                // on macOS shift-wheel gives you deltay so just handle the alt zoom case
-                auto ad = event.mods.isAltDown();
-                doVZoom = ad;
-
-                if (doHZoom)
-                {
-                    // HZOOM
-                    if (contents->supportsHorizontalZoom())
-                    {
-                        adjustHorizontalZoom(event.position, 1.0 + wheelFac * wheel.deltaY);
-                    }
-                }
-                else if (doVZoom)
-                {
-                    // VZoom by delta Y
-                    if (contents->supportsVerticalZoom())
-                    {
-                        adjustVerticalZoom(event.position, 1.0 + wheelFac * wheel.deltaY);
-                    }
-                }
-                else if (doHScroll)
-                {
-                    // HSCROLL
-                    if (hScroll)
-                    {
-                        auto dy = -wheel.deltaY;
-                        auto rs = hScroll->getCurrentRangeStart();
-                        auto rw = hScroll->getCurrentRangeSize();
-
-                        // You want translation to be relative to the size to make
-                        // it sort of "uniform speed"
-                        rs = std::clamp(rs - wheelFac * dy * rw * 2, 0., 1.);
-                        hScroll->setCurrentRangeStart(rs);
-                    }
-                }
-                else
-                {
-                    // VSCROLL
-                    if (vScroll)
-                    {
-                        auto dy = wheel.deltaY;
-                        auto rs = vScroll->getCurrentRangeStart();
-                        auto rw = vScroll->getCurrentRangeSize();
-
-                        rs = std::clamp(rs - wheelFac * dy * rw * 2, 0., 1.);
-                        vScroll->setCurrentRangeStart(rs);
-                    }
-                }
+                if (contents->supportsHorizontalZoom())
+                    adjustHorizontalZoom(event.position, 1.0 + zoomRate * sd.y);
+            }
+            else if (ad)
+            {
+                if (contents->supportsVerticalZoom())
+                    adjustVerticalZoom(event.position, 1.0 + zoomRate * sd.y);
+            }
+            else if (sh)
+            {
+                scrollByVisibleFraction(hScroll.get(), -scrollRate * sd.y);
             }
             else
             {
-                // on macOS shift-wheel gives you deltay so we assume alt-hdrag
-                // maps also to shift-alt-vdrag which is an hzoom gesture
-                auto ad = event.mods.isAltDown();
-
-                if (ad)
-                {
-                    // HZOOM
-                    if (contents->supportsHorizontalZoom())
-                    {
-                        adjustHorizontalZoom(event.position, 1.0 + wheelFac * wheel.deltaX);
-                    }
-                }
-                else
-                {
-                    if (hScroll)
-                    {
-                        auto dy = wheel.deltaX;
-                        auto rs = hScroll->getCurrentRangeStart();
-                        auto rw = hScroll->getCurrentRangeSize();
-
-                        // You want translation to be relative to the size to make
-                        // it sort of "uniform speed"
-                        rs = std::clamp(rs - dy * rw * 2, 0., 1.);
-                        hScroll->setCurrentRangeStart(rs);
-                    }
-                }
+                scrollByVisibleFraction(vScroll.get(), -scrollRate * sd.y);
             }
+        }
+        else if (ad || sh)
+        {
+            if (contents->supportsHorizontalZoom())
+                adjustHorizontalZoom(event.position, 1.0 - zoomRate * sd.x);
         }
         else
         {
-            namespace jutil = sst::jucegui::util;
-
-            const auto dyDet = jutil::wheelDetents(event, wheel);
-            const auto dxDet = jutil::wheelDetentsX(event, wheel);
-
-            const auto ad = event.mods.isAltDown();
-            const auto sd = event.mods.isShiftDown();
-
-            if (fabs(wheel.deltaX) < fabs(wheel.deltaY))
-            {
-                const bool doHZoom = sd && ad;
-                const bool doVZoom = ad && !doHZoom;
-                const bool doHScroll = sd && !doHZoom && !doVZoom;
-
-                if (doHZoom)
-                {
-                    if (contents->supportsHorizontalZoom())
-                        adjustHorizontalZoom(event.position, 1.0 + zoomPerDetent * dyDet);
-                }
-                else if (doVZoom)
-                {
-                    if (contents->supportsVerticalZoom())
-                        adjustVerticalZoom(event.position, 1.0 + zoomPerDetent * dyDet);
-                }
-                else if (doHScroll)
-                {
-                    /*
-                     * juce::Viewport maps a shift-wheel to "pos.x -= deltaY", so wheel
-                     * up scrolls left. We used to do the opposite of that, and so of
-                     * every other app on these platforms.
-                     */
-                    scrollByVisibleFraction(hScroll.get(), -scrollPerDetent * dyDet);
-                }
-                else
-                {
-                    scrollByVisibleFraction(vScroll.get(), -scrollPerDetent * dyDet);
-                }
-            }
-            else
-            {
-                if (sd)
-                {
-                    if (contents->supportsHorizontalZoom())
-                        adjustHorizontalZoom(event.position, 1.0 + zoomPerDetent * dxDet);
-                }
-                else
-                {
-                    /*
-                     * A tilt or thumb wheel. juce negates deltaX on windows but not
-                     * on mac, and juce::Viewport's own "pos.x -= deltaX" reading of
-                     * it turns out to pan the wrong way for a real thumb wheel, so
-                     * this follows the hardware rather than the convention. Note
-                     * x11 never reports deltaX at all, since it leaves buttons 6
-                     * and 7 unmapped, so in practice this is the windows path.
-                     */
-                    scrollByVisibleFraction(hScroll.get(), tiltScrollPerDetent * dxDet);
-                }
-            }
+            scrollByVisibleFraction(hScroll.get(), -tiltScrollPerDetent * sd.x);
         }
     }
 
@@ -461,9 +327,6 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
      */
     void mouseDown(const juce::MouseEvent &e) override
     {
-        if constexpr (sst::jucegui::util::onMac)
-            return;
-
         if (!zoomEnabled || !e.mods.isMiddleButtonDown() || middleZoomActive)
             return;
 
