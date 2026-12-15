@@ -59,6 +59,13 @@ struct MarkdownComponent : public juce::Component,
         PROP(heading);        // heading text colour
         PROP(quotebar);       // blockquote left-rule colour
 
+        // optional faces; unset ones are synthesised from labelfont with withStyle,
+        // which an embedded typeface cannot follow, so set them when using one
+        PROP_FONT(boldfont);
+        PROP_FONT(italicfont);
+        PROP_FONT(bolditalicfont);
+        PROP_FONT(headingfont); // falls back to boldfont
+
         static void initialize()
         {
             style::StyleSheet::addClass(styleClass)
@@ -70,7 +77,11 @@ struct MarkdownComponent : public juce::Component,
                 .withProperty(codetext)
                 .withProperty(link)
                 .withProperty(heading)
-                .withProperty(quotebar);
+                .withProperty(quotebar)
+                .withProperty(boldfont)
+                .withProperty(italicfont)
+                .withProperty(bolditalicfont)
+                .withProperty(headingfont);
         }
     };
 
