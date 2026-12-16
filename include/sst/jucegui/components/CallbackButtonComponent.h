@@ -68,11 +68,9 @@ template <typename T> struct CallbackButtonComponent : public juce::Component
 
     std::string getLabel() const { return label; }
 
-    float wheel0; // macOS only; the other platforms use the detent accumulator
     util::DetentAccumulator wheelDetentAcc;
     void mouseEnter(const juce::MouseEvent &e) override
     {
-        wheel0 = 0;
         wheelDetentAcc.reset();
         asT()->startHover();
         asT()->repaint();
@@ -114,30 +112,10 @@ template <typename T> struct CallbackButtonComponent : public juce::Component
         if (!onJogCB)
             return;
 
-        if constexpr (util::onMac)
-        {
-            auto thresh = 0.1;
-            wheel0 += wheel.deltaY;
-
-            if (wheel0 > thresh)
-            {
-                onJogCB(+1);
-                wheel0 = 0;
-            }
-            if (wheel0 < -thresh)
-            {
-                onJogCB(-1);
-                wheel0 = 0;
-            }
-        }
-        else
-        {
-            // onJogCB takes a list delta where +1 is the next entry, so a wheel-up
-            // gesture jogs backwards, the same as the up arrow key does below
-            auto steps = wheelDetentAcc(event, wheel);
-            if (steps != 0)
-                onJogCB(-steps);
-        }
+        // onJogCB takes a list delta, +1 for the next entry
+        auto steps = wheelDetentAcc(util::valueDetents(event, wheel));
+        if (steps != 0)
+            onJogCB(util::sensedSteps(steps, util::WheelSense::LIST));
     }
 
     bool keyPressed(const juce::KeyPress &key) override

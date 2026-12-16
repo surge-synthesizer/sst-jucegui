@@ -319,50 +319,35 @@ void NamedPanel::mouseDown(const juce::MouseEvent &event)
     }
 }
 
-/*
- * The wheel walks the tab strip, up for the tab to the left, so it matches the
- * other list-style widgets. It only acts while the pointer is actually over
- * the tabs; anywhere else in the panel the event carries on up to the parent
- * as usual, since a panel is mostly a container for other things.
- *
- * Like the other selectors this clamps rather than wrapping, so you can spin
- * to the last tab without cycling back round past it.
- */
+// walks the tab strip only while over it, clamping rather than wrapping
 void NamedPanel::mouseWheelMove(const juce::MouseEvent &event, const juce::MouseWheelDetails &wheel)
 {
-    if constexpr (util::onMac)
+    if (!isTabbed || tabPositions.empty())
     {
         juce::Component::mouseWheelMove(event, wheel);
         return;
     }
-    else
+
+    auto strip = tabPositions[0];
+    for (const auto &t : tabPositions)
+        strip = strip.getUnion(t);
+
+    if (!strip.toFloat().contains(event.position))
     {
-        if (!isTabbed || tabPositions.empty())
-        {
-            juce::Component::mouseWheelMove(event, wheel);
-            return;
-        }
+        juce::Component::mouseWheelMove(event, wheel);
+        return;
+    }
 
-        auto strip = tabPositions[0];
-        for (const auto &t : tabPositions)
-            strip = strip.getUnion(t);
+    auto steps = wheelDetentAcc(util::valueDetents(event, wheel));
+    if (steps == 0)
+        return;
 
-        if (!strip.toFloat().contains(event.position))
-        {
-            juce::Component::mouseWheelMove(event, wheel);
-            return;
-        }
-
-        auto steps = wheelDetentAcc(event, wheel);
-        if (steps == 0)
-            return;
-
-        auto t = std::clamp((int)selectedTab - steps, 0, (int)tabNames.size() - 1);
-        if (t != (int)selectedTab)
-        {
-            selectTab(t);
-            repaint();
-        }
+    auto t = std::clamp((int)selectedTab + util::sensedSteps(steps, util::WheelSense::LIST), 0,
+                        (int)tabNames.size() - 1);
+    if (t != (int)selectedTab)
+    {
+        selectTab(t);
+        repaint();
     }
 }
 

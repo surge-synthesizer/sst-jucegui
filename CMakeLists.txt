@@ -6,6 +6,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 option(SST_JUCEGUI_BUILD_EXAMPLES "Add targets for building and running sst-filters examples" FALSE)
 option(SST_JUCEGUI_SKIP_AUDIO "Skip JUCE audio definitions" TRUE)
+option(SST_JUCEGUI_BUILD_TESTS "Build the juce-free unit tests" FALSE)
 
 set(SST_JUCEGUI_TUNING_LIBRARY AUTO CACHE STRING "Tuning screens: AUTO, ON, OFF")
 string(TOUPPER "${SST_JUCEGUI_TUNING_LIBRARY}" SST_JUCEGUI_TUNING_LIBRARY_UPPER)
@@ -65,6 +66,15 @@ endif ()
 
 if (${SST_JUCEGUI_BUILD_EXAMPLES})
     add_subdirectory(examples)
+endif ()
+
+if (${SST_JUCEGUI_BUILD_TESTS})
+    enable_testing()
+    add_subdirectory(tests)
+    # the tests need no juce, so a tests-only build stops here
+    if (NOT TARGET juce::juce_gui_basics)
+        return()
+    endif ()
 endif ()
 
 if (NOT TARGET juce::juce_gui_basics)

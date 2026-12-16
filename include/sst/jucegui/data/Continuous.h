@@ -86,6 +86,8 @@ struct Continuous : public Labeled, WithDataListener<Continuous>
     virtual float getMax() const { return 1; }
     virtual float getMinMaxRange() const { return getMax() - getMin(); }
     virtual float getQuantizedStepSize() const { return getMinMaxRange() / 10.f; }
+    // one wheel notch moves this much; 0 means a fraction of the range
+    virtual float getWheelNotchStepSize() const { return 0.f; }
 
     virtual bool isBipolar() const { return getMin() < 0 && getMax() > 0; }
 

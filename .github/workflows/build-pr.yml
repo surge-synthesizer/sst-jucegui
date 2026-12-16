@@ -74,3 +74,20 @@ jobs:
         run: |
           cmake -S . -B ./build ${{ matrix.cmakeArgs }} -DSST_JUCEGUI_BUILD_EXAMPLES=TRUE 
           cmake --build ./build --config Debug
+
+  unit_tests:
+    name: Tests - ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build and run tests
+        run: |
+          cmake -S . -B ./build -DCMAKE_BUILD_TYPE=Debug -DSST_JUCEGUI_BUILD_TESTS=TRUE
+          cmake --build ./build --config Debug --target sst-jucegui-tests
+          ctest --test-dir ./build -C Debug --output-on-failure

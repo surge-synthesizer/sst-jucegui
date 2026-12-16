@@ -64,33 +64,20 @@ struct ToggleButtonRadioGroup : public juce::Component,
 
     void resized() override;
 
-    /*
-     * The wheel walks the selection, up for the previous entry, matching the
-     * arrow keys and the other list-style widgets.
-     *
-     * This deliberately clamps rather than wrapping. A radio group is a row of
-     * tabs, and spinning off the end of a short row back round to the start
-     * makes it hard to land on the last one.
-     */
+    // walks the selection, clamping rather than wrapping
     void mouseWheelMove(const juce::MouseEvent &e, const juce::MouseWheelDetails &wheel) override
     {
-        if constexpr (util::onMac)
-        {
-            juce::Component::mouseWheelMove(e, wheel);
-        }
-        else
-        {
-            if (!data)
-                return;
+        if (!data)
+            return;
 
-            auto steps = wheelDetentAcc(e, wheel);
-            if (steps == 0)
-                return;
+        auto steps = wheelDetentAcc(util::valueDetents(e, wheel));
+        if (steps == 0)
+            return;
 
-            auto v = std::clamp(data->getValue() - steps, data->getMin(), data->getMax());
-            if (v != data->getValue())
-                data->setValueFromGUI(v);
-        }
+        auto v = std::clamp(data->getValue() + util::sensedSteps(steps, util::WheelSense::LIST),
+                            data->getMin(), data->getMax());
+        if (v != data->getValue())
+            data->setValueFromGUI(v);
     }
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ToggleButtonRadioGroup);
