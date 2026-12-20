@@ -23,7 +23,7 @@
 namespace sst::jucegui::components
 {
 SevenSegmentControl::SevenSegmentControl(int n)
-    : numDigits(n), style::StyleConsumer(Styles::styleClass)
+    : style::StyleConsumer(Styles::styleClass), numDigits(n)
 {
     // a numeric readout, so wheel up raises the number
     wheelModel = VALUE;

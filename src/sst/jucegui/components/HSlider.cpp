@@ -21,7 +21,7 @@
 namespace sst::jucegui::components
 {
 HSlider::HSlider()
-    : style::StyleConsumer(Styles::styleClass), ContinuousParamEditor(Direction::HORIZONTAL)
+    : ContinuousParamEditor(Direction::HORIZONTAL), style::StyleConsumer(Styles::styleClass)
 {
 }
 HSlider::~HSlider() = default;

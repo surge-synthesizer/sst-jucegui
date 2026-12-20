@@ -21,7 +21,7 @@
 
 namespace sst::jucegui::components
 {
-MultiSwitch::MultiSwitch(Direction d) : direction(d), style::StyleConsumer(Styles::styleClass) {}
+MultiSwitch::MultiSwitch(Direction d) : style::StyleConsumer(Styles::styleClass), direction(d) {}
 
 MultiSwitch::~MultiSwitch()
 {
@@ -56,7 +56,6 @@ void MultiSwitch::paint(juce::Graphics &g)
         if (direction == HORIZONTAL)
             bgb = b.withWidth(h * nItems);
         auto bg = getColour(Styles::background);
-        auto fg = getColour(Styles::labelcolor);
 
         g.setColour(bg);
         g.fillRoundedRectangle(bgb, rectCorner);

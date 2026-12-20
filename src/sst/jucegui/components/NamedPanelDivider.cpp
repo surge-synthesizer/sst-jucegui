@@ -22,7 +22,7 @@ namespace sst::jucegui::components
 {
 
 NamedPanelDivider::NamedPanelDivider(bool isH)
-    : isHorizontal(isH), style::StyleConsumer(Styles::styleClass)
+    : style::StyleConsumer(Styles::styleClass), isHorizontal(isH)
 {
 }
 
@@ -36,7 +36,6 @@ void NamedPanelDivider::paint(juce::Graphics &g)
     {
         g.setColour(getColour(Styles::outline));
 
-        auto margin = 10;
         auto innerMargin = 5;
         auto r = getLocalBounds().toFloat().withSizeKeepingCentre(getWidth() - 10, divH);
         if (!drawGap)

@@ -56,7 +56,7 @@ void StyleConsumer::notifyOnStyleChanged()
 
     auto jc = dynamic_cast<juce::Component *>(this);
     std::function<void(juce::Component *)> rec;
-    rec = [&rec](juce::Component *comp) {
+    rec = [](juce::Component *comp) {
         if (!comp)
             return;
         for (auto c : comp->getChildren())

@@ -32,7 +32,8 @@ namespace sst::jucegui::markdown
 // flat list of leaf blocks (paragraphs, headings, code, ...) carrying the
 // indent/quote context they were found in, plus styled inline runs.
 // ============================================================================
-namespace
+// named so Impl can hold these without gcc -Wsubobject-linkage in unity builds
+namespace detail
 {
 enum StyleBits : uint8_t
 {
@@ -1224,7 +1225,8 @@ std::vector<juce::Rectangle<float>> selectionRects(const std::vector<SelLine> &l
     }
     return rects;
 }
-} // namespace
+} // namespace detail
+using namespace detail;
 
 // ============================================================================
 // Component

@@ -20,7 +20,7 @@
 namespace sst::jucegui::components
 {
 VSlider::VSlider()
-    : style::StyleConsumer(Styles::styleClass), ContinuousParamEditor(Direction::VERTICAL)
+    : ContinuousParamEditor(Direction::VERTICAL), style::StyleConsumer(Styles::styleClass)
 {
 }
 VSlider::~VSlider() = default;

@@ -222,7 +222,7 @@ struct ColorEditor : components::NamedPanel, private juce::ChangeListener
         listView->selectionMode = components::ListView::NO_SELECTION;
 
         listView->getRowCount = [this]() -> uint32_t { return (uint32_t)entries.size(); };
-        listView->getRowHeight = [this]() -> uint32_t { return (uint32_t)rowHeight; };
+        listView->getRowHeight = []() -> uint32_t { return (uint32_t)rowHeight; };
         listView->makeRowComponent = [this]() -> std::unique_ptr<juce::Component> {
             return std::make_unique<RowComponent>(*this);
         };

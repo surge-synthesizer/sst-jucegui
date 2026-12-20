@@ -141,12 +141,12 @@ struct DiscreteParamEditorAH : public juce::AccessibilityHandler
     };
 
     explicit DiscreteParamEditorAH(DiscreteParamEditor *s)
-        : slider(s),
-          juce::AccessibilityHandler(
+        : juce::AccessibilityHandler(
               *s, s->getAccessibleRole(),
               juce::AccessibilityActions().addAction(juce::AccessibilityActionType::showMenu,
                                                      [this]() { this->showMenu(); }),
-              AccessibilityHandler::Interfaces{std::make_unique<DPEValue>(s)})
+              AccessibilityHandler::Interfaces{std::make_unique<DPEValue>(s)}),
+          slider(s)
     {
     }
 

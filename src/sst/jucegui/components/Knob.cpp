@@ -20,12 +20,12 @@
 
 namespace sst::jucegui::components
 {
-template <typename T> KnobFor<T>::KnobFor() : style::StyleConsumer(Styles::styleClass), T() {}
+template <typename T> KnobFor<T>::KnobFor() : T(), style::StyleConsumer(Styles::styleClass) {}
 
 template <>
 KnobFor<ContinuousParamEditor>::KnobFor()
-    : StyleConsumer(Styles::styleClass),
-      ContinuousParamEditor(ContinuousParamEditor::Direction::VERTICAL)
+    : ContinuousParamEditor(ContinuousParamEditor::Direction::VERTICAL),
+      StyleConsumer(Styles::styleClass)
 {
 }
 
