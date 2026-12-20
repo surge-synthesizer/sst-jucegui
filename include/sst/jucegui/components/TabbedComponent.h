@@ -70,7 +70,7 @@ struct TabbedComponent : juce::TabbedComponent, style::StyleConsumer
         juce::String name;
         int idx{0};
         ButtonImpl(const juce::String &n, int id, juce::TabbedButtonBar &owner, TabbedComponent *c)
-            : juce::TabBarButton(n, owner), name(n), idx(id), parentComp(c)
+            : juce::TabBarButton(n, owner), parentComp(c), name(n), idx(id)
         {
         }
         static constexpr int marginPad{3}, minTab{20};

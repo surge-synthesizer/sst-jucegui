@@ -43,7 +43,7 @@ struct Viewport : public juce::Viewport, public style::StyleConsumer, public sty
     };
 
     Viewport(const juce::String &cn = juce::String())
-        : style::StyleConsumer(Styles::styleClass), juce::Viewport(cn)
+        : juce::Viewport(cn), style::StyleConsumer(Styles::styleClass)
     {
         setScrollBarThickness(6);
         recreateScrollbars();

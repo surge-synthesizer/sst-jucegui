@@ -331,12 +331,12 @@ struct ContinuousParamEditorAH : public juce::AccessibilityHandler
     };
 
     explicit ContinuousParamEditorAH(ContinuousParamEditor *s)
-        : slider(s),
-          juce::AccessibilityHandler(
+        : juce::AccessibilityHandler(
               *s, juce::AccessibilityRole::slider,
               juce::AccessibilityActions().addAction(juce::AccessibilityActionType::showMenu,
                                                      [this]() { this->showMenu(); }),
-              AccessibilityHandler::Interfaces{std::make_unique<CPEValue>(s)})
+              AccessibilityHandler::Interfaces{std::make_unique<CPEValue>(s)}),
+          slider(s)
     {
     }
 

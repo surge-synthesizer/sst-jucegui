@@ -73,7 +73,6 @@ void ToolTip::paint(juce::Graphics &g)
         auto rh = getRowHeight(i);
         bx = bx.withHeight(rh);
 
-        auto yp = bx.getY();
         auto txtbx = bx;
         if (row.rowLeadingGlyph.has_value())
         {

@@ -182,7 +182,7 @@ template <typename T, typename S> void knobPainter(juce::Graphics &g, T *that, S
 
     if (kbcol.getAlpha() != 0)
     {
-        auto handleAngle = [that, knobarea](float v) -> float {
+        auto handleAngle = [](float v) -> float {
             float dPath = 0.2;
             float dAng = juce::MathConstants<float>::pi * (1 - dPath);
             float pt = dAng * (2 * v - 1);

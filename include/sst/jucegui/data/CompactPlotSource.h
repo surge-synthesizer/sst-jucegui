@@ -45,8 +45,8 @@ struct CompactPlotSource : public WithDataListener<CompactPlotSource>
     virtual void recaculateSecondaryCurvePath(size_t index, plotData_t &into) {}
 
     using axisBounds_t = std::pair<float, float>;
-    virtual axisBounds_t getXAxisBounds() const { return {0, 1}; }
-    virtual axisBounds_t getYAxisBounds() const { return {-1, 1}; }
+    virtual axisBounds_t getXAxisBounds() const { return {0.f, 1.f}; }
+    virtual axisBounds_t getYAxisBounds() const { return {-1.f, 1.f}; }
     virtual bool isYAxisFromZero() const { return getYAxisBounds().first == 0; }
 };
 } // namespace sst::jucegui::data

@@ -39,7 +39,6 @@ void HSliderFilled::paint(juce::Graphics &g)
         return;
 
     auto r = getLocalBounds().reduced(0, verticalReduction).toFloat();
-    auto rectRad = 5;
 
     if (isHovered && isEnabled())
         g.setColour(getColour(Styles::gutter_hover));

@@ -44,7 +44,7 @@ struct WindowPanel : public juce::Component,
     };
 
     WindowPanel(bool withExplicitTraversal = false)
-        : explicitTraversal{withExplicitTraversal}, style::StyleConsumer(Styles::styleClass)
+        : style::StyleConsumer(Styles::styleClass), explicitTraversal{withExplicitTraversal}
     {
         setAccessible(true);
         setFocusContainerType(juce::Component::FocusContainerType::keyboardFocusContainer);
