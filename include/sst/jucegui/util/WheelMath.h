@@ -64,6 +64,25 @@ constexpr float detentSize(WheelPlatform p, bool isSmooth)
     return 50.f / 256.f;
 }
 
+// mac lines per notched event at which a notch counts double, then triple; taste
+static constexpr float macNotchDoubleLines{5.f};
+static constexpr float macNotchTripleLines{10.f};
+
+// mac accelerates a notch from 0.1 lines when slow to 40+ in a spin
+constexpr float macNotchedDetents(float delta)
+{
+    auto lines = (delta < 0 ? -delta : delta) / detentSize(WheelPlatform::Mac, false);
+    if (lines == 0.f)
+        return 0.f;
+    auto steps = lines < macNotchDoubleLines ? 1.f : (lines < macNotchTripleLines ? 2.f : 3.f);
+    return delta < 0 ? -steps : steps;
+}
+
+constexpr bool usesMacNotchSteps(WheelPlatform p, bool isSmooth)
+{
+    return p == WheelPlatform::Mac && !isSmooth;
+}
+
 static constexpr float detentsPerSweep{64.f};
 static constexpr float fineFactor{0.1f};
 
@@ -100,6 +119,8 @@ inline float valueDetents(const WheelInput &w, const WheelEnv &env)
         d = -d;
     if (env.invertApplies())
         d = -d;
+    if (usesMacNotchSteps(env.platform, w.isSmooth))
+        return macNotchedDetents(d);
     return d / detentSize(env.platform, w.isSmooth);
 }
 
@@ -126,6 +147,8 @@ inline ScrollDetents scrollDetents(const WheelInput &w, const WheelEnv &env)
         x = -x;
         y = -y;
     }
+    if (usesMacNotchSteps(env.platform, w.isSmooth))
+        return {macNotchedDetents(x), macNotchedDetents(y)};
     auto ds = detentSize(env.platform, w.isSmooth);
     return {x / ds, y / ds};
 }

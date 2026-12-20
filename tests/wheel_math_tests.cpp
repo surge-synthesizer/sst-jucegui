@@ -36,6 +36,21 @@ WheelInput notchDown(WheelPlatform p)
     w.dy = -w.dy;
     return w;
 }
+
+// a notched mac event carrying this many NSEvent deltaY lines
+WheelInput macLines(float lines)
+{
+    return {0.f, lines * detentSize(WheelPlatform::Mac, false), false, false, false};
+}
+
+float macStream(std::initializer_list<float> lines)
+{
+    WheelEnv env{WheelPlatform::Mac, false};
+    auto sum{0.f};
+    for (auto l : lines)
+        sum += valueDetents(macLines(l), env);
+    return sum;
+}
 } // namespace
 
 TEST_CASE("A notch is one detent on every platform", "[wheel]")
@@ -61,7 +76,8 @@ TEST_CASE("Detent sizes match what juce reports", "[wheel]")
 
 TEST_CASE("First detent after a reversal acts (#2580)", "[wheel]")
 {
-    for (auto p : allPlatforms)
+    // a notched mac event is never a partial detent
+    for (auto p : {WheelPlatform::Windows, WheelPlatform::Linux})
     {
         WheelEnv env{p, false};
         DetentAccumulator acc;
@@ -74,6 +90,42 @@ TEST_CASE("First detent after a reversal acts (#2580)", "[wheel]")
         // a single notch the other way must step immediately
         REQUIRE(acc(valueDetents(notchDown(p), env)) == -1);
     }
+}
+
+// deltas below are from a probe of a notched mouse on macOS
+TEST_CASE("A slow mac notch is one detent, though macOS reports 0.1 lines", "[wheel]")
+{
+    WheelEnv env{WheelPlatform::Mac, false};
+    REQUIRE(valueDetents(macLines(0.1f), env) == 1.f);
+    REQUIRE(valueDetents(macLines(-0.1f), env) == -1.f);
+    REQUIRE(scrollDetents(macLines(0.1f), env).y == 1.f);
+
+    DetentAccumulator acc;
+    auto steps{0};
+    for (int i = 0; i < 3; ++i)
+        steps += acc(valueDetents(macLines(0.1f), env));
+    REQUIRE(steps == 3);
+}
+
+TEST_CASE("Mac notch acceleration is stepped to 1, 2 or 3 detents", "[wheel]")
+{
+    REQUIRE(macStream({0.1f}) == 1.f);
+    REQUIRE(macStream({4.9f}) == 1.f);
+    REQUIRE(macStream({5.f}) == 2.f);
+    REQUIRE(macStream({9.9f}) == 2.f);
+    REQUIRE(macStream({10.f}) == 3.f);
+    REQUIRE(macStream({41.4f}) == 3.f);
+
+    // a fast spin at default scroll speed, and at a faster one
+    REQUIRE(macStream({0.1f, 1.295f, 5.987f, 8.866f, 9.997f, 10.989f, 11.991f, 12.693f}) == 17.f);
+    REQUIRE(macStream({0.1f, 2.96f, 14.749f, 41.366f, 23.994f, 25.888f}) == 14.f);
+}
+
+TEST_CASE("Mac trackpads are not stepped", "[wheel]")
+{
+    WheelEnv env{WheelPlatform::Mac, false};
+    WheelInput w{0.f, 3.f * 0.5f / 256.f, true, false, false};
+    REQUIRE_THAT(valueDetents(w, env), WithinAbs(3.f / macSmoothPointsPerDetent, 1e-6));
 }
 
 TEST_CASE("A sub-detent stream sums to whole detents with no loss", "[wheel]")

@@ -111,7 +111,7 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
             auto d = event.position - lmpos;
             lmpos = event.position;
 
-            auto cp = z->getLocalBounds().getCentre().toFloat();
+            auto cp = z->contents->associatedComponent()->getBounds().getCentre().toFloat();
             static constexpr float magFac{0.005f};
             if (fabs(d.x) > fabs(d.y))
             {
@@ -332,6 +332,7 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
 
         middleZoomActive = true;
         middleZoomLast = e.getEventRelativeTo(this).position;
+        middleZoomAnchor = middleZoomLast;
 
         /*
          * Set the cursor on whatever is actually under the pointer rather than
@@ -355,12 +356,11 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
         auto d = p - middleZoomLast;
         middleZoomLast = p;
 
-        // zoom about where you grabbed, not about the centre like the magnifier,
-        // since the whole point is that you can start this anywhere
+        // about where you grabbed; following the pointer would pan as well as zoom
         if (d.x != 0 && contents->supportsHorizontalZoom())
-            adjustHorizontalZoom(p, 1 + middleDragZoomFac * d.x);
+            adjustHorizontalZoom(middleZoomAnchor, 1 + middleDragZoomFac * d.x);
         if (d.y != 0 && contents->supportsVerticalZoom())
-            adjustVerticalZoom(p, 1 - middleDragZoomFac * d.y);
+            adjustVerticalZoom(middleZoomAnchor, 1 - middleDragZoomFac * d.y);
     }
 
     void mouseUp(const juce::MouseEvent &e) override
@@ -375,7 +375,7 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
     }
 
     bool middleZoomActive{false};
-    juce::Point<float> middleZoomLast;
+    juce::Point<float> middleZoomLast, middleZoomAnchor;
     juce::MouseCursor middleZoomPriorCursor;
     juce::Component::SafePointer<juce::Component> middleZoomCursorTarget;
 
@@ -403,30 +403,33 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
     void setHZoomFloor(float f) { hZoomFloor = std::clamp(f, 0.f, 1.f); }
     void setVZoomFloor(float f) { vZoomFloor = std::clamp(f, 0.f, 1.f); }
 
+    // over the contents, which the scrollbars and their margin don't overlap
+    static double anchorFraction(float pos, float origin, float extent)
+    {
+        return extent > 0 ? std::clamp((pos - origin) / extent, 0.f, 1.f) : 0.5;
+    }
+
+    // the range after zooming about anchor, kept inside 0..1
+    static std::pair<double, double> zoomedRange(double start, double size, double anchor,
+                                                 float scaleFactor, double floor)
+    {
+        auto nsize = std::clamp(size / scaleFactor, floor, 1.);
+        auto nstart = std::clamp(start + (size - nsize) * anchor, 0., 1. - nsize);
+        return {nstart, nsize};
+    }
+
     void adjustVerticalZoom(const juce::Point<float> &p, float scaleFactor)
     {
         if (!vScroll || !zoomEnabled)
             return;
 
-        auto rs = vScroll->getCurrentRangeStart();
-        auto ors = rs;
-        auto re = vScroll->getCurrentRangeSize();
+        auto cb = contents->associatedComponent()->getBounds().toFloat();
+        auto [rs, re] = zoomedRange(vScroll->getCurrentRangeStart(), vScroll->getCurrentRangeSize(),
+                                    anchorFraction(p.getY(), cb.getY(), cb.getHeight()),
+                                    scaleFactor, vZoomFloor);
 
-        auto nre = re / scaleFactor;
-        auto dre = re - nre;
-        re = nre;
-
-        auto mfac = std::clamp(p.getY() / (getHeight() - (hScroll ? scrollBarWidth : 0)), 0.f, 1.f);
-
-        rs += dre * mfac;
-
-        rs = std::clamp(rs, 0., 1.);
-        re = std::clamp(re, vZoomFloor, 1.);
-        if (re <= vZoomFloor)
-            rs = ors;
-
+        // contents and scrollbar must agree or the next step starts somewhere else
         contents->setVerticalZoom(rs, 1.0 / re);
-
         vScroll->setCurrentRange(rs, re, juce::NotificationType::dontSendNotification);
         vScroll->repaint();
     }
@@ -435,25 +438,12 @@ struct ZoomContainer : juce::Component, juce::ScrollBar::Listener
         if (!hScroll || !zoomEnabled)
             return;
 
-        auto rs = hScroll->getCurrentRangeStart();
-        auto ors = rs;
-        auto re = hScroll->getCurrentRangeSize();
-
-        auto nre = re / scaleFactor;
-        auto dre = re - nre;
-        re = nre;
-
-        auto mfac = std::clamp(p.getX() / (getWidth() - (vScroll ? scrollBarWidth : 0)), 0.f, 1.f);
-
-        rs += dre * mfac;
-
-        rs = std::clamp(rs, 0., 1.);
-        re = std::clamp(re, hZoomFloor, 1.);
-        if (re <= hZoomFloor)
-            rs = ors;
+        auto cb = contents->associatedComponent()->getBounds().toFloat();
+        auto [rs, re] = zoomedRange(hScroll->getCurrentRangeStart(), hScroll->getCurrentRangeSize(),
+                                    anchorFraction(p.getX(), cb.getX(), cb.getWidth()), scaleFactor,
+                                    hZoomFloor);
 
         contents->setHorizontalZoom(rs, 1.0 / re);
-
         hScroll->setCurrentRange(rs, re, juce::NotificationType::dontSendNotification);
         hScroll->repaint();
     }
