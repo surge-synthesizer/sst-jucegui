@@ -72,8 +72,15 @@ void ContinuousParamEditor::mouseDoubleClick(const juce::MouseEvent &e)
         return;
 
     onBeginEdit();
-    continuous()->setValueFromGUI(continuous()->getDefaultValue());
-    notifyAccessibleChange();
+    if (isEditingMod && continuousModulatable())
+    {
+        continuousModulatable()->setModulationValueToDefault();
+    }
+    else
+    {
+        continuous()->setValueFromGUI(continuous()->getDefaultValue());
+        notifyAccessibleChange();
+    }
     onEndEdit();
 
     repaint();

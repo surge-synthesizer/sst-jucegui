@@ -103,6 +103,7 @@ struct ContinuousModulatable : public Continuous
 {
     virtual float getModulationValuePM1() const = 0;
     virtual void setModulationValuePM1(const float &f) = 0;
+    virtual void setModulationValueToDefault() { setModulationValuePM1(0.f); }
     virtual bool isModulationBipolar() const = 0;
     virtual float getQuantizedModulationStepSize() const { return 0.1; }
 };
