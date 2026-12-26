@@ -130,6 +130,7 @@ cmrc_add_resource_library(sst-jucegui-resources NAMESPACE sst::jucegui::resource
         res/glyphs/speaker.svg
         res/glyphs/step-count.svg
         res/glyphs/surge-logo.svg
+        res/glyphs/trash.svg
         res/glyphs/tuning.svg
         res/glyphs/unpin.svg
         res/glyphs/up-down.svg

@@ -251,6 +251,7 @@ void GlyphPainter::paintGlyph(juce::Graphics &g, const juce::Rectangle<int> &int
         SVG24(PORTAMENTO, "portamento");
 
         SVG24(CLOSE, "close");
+        SVG24(TRASH, "trash");
         SVG24(CURVE, "curve");
         SVG24(EDIT, "edit");
         SVG24(FREEZE, "freeze");

@@ -101,6 +101,7 @@ struct GlyphPainter : public juce::Component,
         SEARCH,
         SETTINGS,
         CLOSE,
+        TRASH,
         EDIT,
         SHOW_INFO,
 
